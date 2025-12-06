@@ -1,4 +1,7 @@
 // QCM Rapporteur animé avec graduations dans les 2 sens et correction fonctionnelle
+// VERSION CORRIGÉE :
+// - La ligne de l'angle arrive exactement sur les graduations
+// - Types d'angles cohérents (sans « Rentrant » pour des angles ≤ 180°)
 
 let time = 600;           // 10 minutes
 let timer = null;
@@ -19,16 +22,19 @@ function getUniqueAngles(n){
   return Array.from(set);
 }
 
-// type d'angle
+// type d'angle (sans angle « rentrant », car ici 0°–180° uniquement)
 function angleType(a){
   if(a < 90) return "Aigu";
   if(a === 90) return "Droit";
   if(a < 180) return "Obtus";
-  if(a === 180) return "Plat";
-  return "Rentrant";
+  return "Plat"; // 180° exact
 }
 
 // dessiner rapporteur avec graduations dans les 2 sens
+// orientation :
+//  - 0° à droite (sur la base horizontale)
+//  - 90° en haut
+//  - 180° à gauche
 function drawProtractor(ctx){
   const cx = 210;
   const cy = 240;
@@ -37,17 +43,20 @@ function drawProtractor(ctx){
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#455a64";
   ctx.beginPath();
+  // demi-cercle supérieur
   ctx.arc(cx, cy, r, Math.PI, 2*Math.PI);
   ctx.stroke();
 
   for(let a=0; a<=180; a++){
     const rad = a * Math.PI / 180;
-    const xOuter  = cx + r * Math.cos(Math.PI - rad);
-    const yOuter  = cy - r * Math.sin(Math.PI - rad);
+
+    // point extérieur et intérieur de chaque graduation
+    const xOuter  = cx + r * Math.cos(rad);
+    const yOuter  = cy - r * Math.sin(rad);
 
     const len = (a % 10 === 0) ? 16 : 6;
-    const xInner  = cx + (r - len) * Math.cos(Math.PI - rad);
-    const yInner  = cy - (r - len) * Math.sin(Math.PI - rad);
+    const xInner  = cx + (r - len) * Math.cos(rad);
+    const yInner  = cy - (r - len) * Math.sin(rad);
 
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -55,23 +64,27 @@ function drawProtractor(ctx){
     ctx.lineTo(xInner, yInner);
     ctx.stroke();
 
+    // graduations chiffrées tous les 10°
     if(a % 10 === 0){
       ctx.font = "11px Arial";
       ctx.fillStyle = "#000";
 
+      // Échelle principale (0 → 180 en allant de droite à gauche)
       const labelRadiusOuter = r - 28;
-      const lx1 = cx + labelRadiusOuter * Math.cos(Math.PI - rad);
-      const ly1 = cy - labelRadiusOuter * Math.sin(Math.PI - rad);
+      const lx1 = cx + labelRadiusOuter * Math.cos(rad);
+      const ly1 = cy - labelRadiusOuter * Math.sin(rad);
       ctx.fillText(a.toString(), lx1 - 6, ly1 - 4);
 
+      // Échelle inversée (180 → 0 en allant de droite à gauche)
       const labelRadiusInner = r - 48;
-      const lx2 = cx + labelRadiusInner * Math.cos(Math.PI - rad);
-      const ly2 = cy - labelRadiusInner * Math.sin(Math.PI - rad);
+      const lx2 = cx + labelRadiusInner * Math.cos(rad);
+      const ly2 = cy - labelRadiusInner * Math.sin(rad);
       const reverse = 180 - a;
       ctx.fillText(reverse.toString(), lx2 - 6, ly2 - 4);
     }
   }
 
+  // Base 0° (à droite)
   ctx.lineWidth = 6;
   ctx.strokeStyle = "#0d47a1";
   ctx.beginPath();
@@ -79,6 +92,7 @@ function drawProtractor(ctx){
   ctx.lineTo(cx + r, cy);
   ctx.stroke();
 
+  // Autre diamètre (à gauche) – repère visuel
   ctx.strokeStyle = "#004d40";
   ctx.beginPath();
   ctx.moveTo(cx, cy);
@@ -86,7 +100,7 @@ function drawProtractor(ctx){
   ctx.stroke();
 }
 
-// animation de l'angle
+// animation de l'angle : la ligne suit exactement les graduations
 function animateAngle(canvas, angle){
   const ctx = canvas.getContext("2d");
   const cx = 210;
@@ -98,6 +112,7 @@ function animateAngle(canvas, angle){
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawProtractor(ctx);
 
+    // Base 0°
     ctx.lineWidth = 4;
     ctx.strokeStyle = "red";
     ctx.beginPath();
@@ -105,9 +120,10 @@ function animateAngle(canvas, angle){
     ctx.lineTo(cx + r, cy);
     ctx.stroke();
 
+    // Côté mobile de l'angle – aligné sur les graduations
     const rad = current * Math.PI / 180;
-    const x2 = cx + r * Math.cos(Math.PI - rad);
-    const y2 = cy - r * Math.sin(Math.PI - rad);
+    const x2 = cx + r * Math.cos(rad);
+    const y2 = cy - r * Math.sin(rad);
 
     ctx.beginPath();
     ctx.moveTo(cx, cy);
@@ -152,7 +168,6 @@ function generate(){
         <option value="Droit">Droit</option>
         <option value="Obtus">Obtus</option>
         <option value="Plat">Plat</option>
-        <option value="Rentrant">Rentrant</option>
       </select>
     `;
 
@@ -184,7 +199,7 @@ function start(){
   timer = setInterval(tick, 1000);
 }
 
-// correction SCM fonctionnelle
+// correction QCM fonctionnelle
 function finish(auto = false){
   if(finished) return;
   finished = true;
@@ -202,6 +217,7 @@ function finish(auto = false){
     let okAngle = false;
     let okType  = false;
 
+    // tolérance de ±3°
     if(!isNaN(val) && Math.abs(val - q.angle) <= 3){
       score++;
       okAngle = true;
